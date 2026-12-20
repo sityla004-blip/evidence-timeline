@@ -29,13 +29,22 @@ def extract_events(path):
         exif = Image.open(path).getexif()
         raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)
         if raw:
+            taken = parse_exif_time(raw)
             camera = f"{exif.get(271, '?')} {exif.get(272, '?')}"
             events.append({
-                "timestamp": parse_exif_time(raw),
+                "timestamp": taken,
                 "source": name,
                 "type": "photo_taken",
                 "details": f"Photo taken with {camera}",
             })
+            software = exif.get(305)
+            if software:
+                events.append({
+                    "timestamp": taken,
+                    "source": name,
+                    "type": "software_tag",
+                    "details": str(software),
+                })
     except Exception:
         pass
 
