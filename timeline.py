@@ -1,6 +1,7 @@
 import os
 import sys
 from events import extract_events
+from detect import find_anomalies
 
 folder = sys.argv[1]
 all_events = []
@@ -13,3 +14,11 @@ all_events.sort(key=lambda e: e["timestamp"])
 
 for e in all_events:
     print(f"{e['timestamp']}  |  {e['source']}  |  {e['type']}  |  {e['details']}")
+
+flags = find_anomalies(all_events)
+print()
+if flags:
+    for f in flags:
+        print(f"FLAG: {f['source']}  |  {f['rule']}  |  {f['details']}")
+else:
+    print("No anomalies found.")
