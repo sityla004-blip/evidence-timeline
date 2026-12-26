@@ -1,14 +1,22 @@
 import os
 import sys
 from events import extract_events
+from motion import extract_motion_events
 from detect import find_anomalies, find_gps_jumps
+
+PHOTO_TYPES = (".jpg", ".jpeg")
+VIDEO_TYPES = (".mp4", ".mov", ".avi", ".mkv")
 
 folder = sys.argv[1]
 all_events = []
 
 for filename in os.listdir(folder):
-    if filename.lower().endswith((".jpg", ".jpeg")):
-        all_events.extend(extract_events(os.path.join(folder, filename)))
+    path = os.path.join(folder, filename)
+    lower = filename.lower()
+    if lower.endswith(PHOTO_TYPES):
+        all_events.extend(extract_events(path))
+    elif lower.endswith(VIDEO_TYPES):
+        all_events.extend(extract_motion_events(path))
 
 all_events.sort(key=lambda e: e["timestamp"])
 

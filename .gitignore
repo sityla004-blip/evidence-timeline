@@ -4,3 +4,4 @@ venv/
 *.jpeg
 __pycache__/
 demo_case/
+*.mp4
