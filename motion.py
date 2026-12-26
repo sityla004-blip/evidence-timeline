@@ -3,10 +3,32 @@ from datetime import datetime, timedelta
 
 import cv2
 
-BLUR_SIZE = 21          # smooths out tiny noise
-PIXEL_THRESHOLD = 25    # how different a pixel must be (0-255) to count as "changed"
-MIN_MOTION_FRACTION = 0.01   # at least 1% of the frame must change
-MERGE_GAP_SECONDS = 1.0      # motion bursts closer than this count as one event
+BLUR_SIZE = 21            # smooths out tiny noise
+PIXEL_THRESHOLD = 25      # how different a pixel must be (0-255) to count as "changed"
+START_FRACTION = 0.01     # an event STARTS when 1% of the frame changes...
+KEEP_FRACTION = 0.003     # ...and CONTINUES while at least 0.4% changes
+MERGE_GAP_SECONDS = 2.0   # quiet gaps shorter than this don't end an event
+MIN_EVENT_SECONDS = 0.5   # ignore blips shorter than this
+
+
+def find_segments(fractions, fps):
+    """fractions[i] = share of the frame that changed at frame i (0.0 to 1.0)."""
+    segments = []
+    current = None
+    for i, fraction in enumerate(fractions):
+        t = i / fps
+        if current is None:
+            if fraction >= START_FRACTION:
+                current = {"start": t, "last": t, "peak": fraction}
+        elif fraction >= KEEP_FRACTION:
+            current["last"] = t
+            current["peak"] = max(current["peak"], fraction)
+        elif t - current["last"] > MERGE_GAP_SECONDS:
+            segments.append(current)
+            current = None
+    if current is not None:
+        segments.append(current)
+    return [s for s in segments if s["last"] - s["start"] >= MIN_EVENT_SECONDS]
 
 
 def extract_motion_events(path, start_time=None):
@@ -24,8 +46,7 @@ def extract_motion_events(path, start_time=None):
         start_time = end_time - timedelta(seconds=duration)
 
     previous = None
-    motion_frames = []   # list of (seconds, fraction_changed)
-    frame_number = 0
+    fractions = []
 
     while True:
         ok, frame = cap.read()
@@ -34,29 +55,18 @@ def extract_motion_events(path, start_time=None):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         gray = cv2.GaussianBlur(gray, (BLUR_SIZE, BLUR_SIZE), 0)
 
-        if previous is not None:
+        if previous is None:
+            fractions.append(0.0)
+        else:
             diff = cv2.absdiff(previous, gray)
             _, mask = cv2.threshold(diff, PIXEL_THRESHOLD, 255, cv2.THRESH_BINARY)
-            fraction = cv2.countNonZero(mask) / mask.size
-            if fraction >= MIN_MOTION_FRACTION:
-                motion_frames.append((frame_number / fps, fraction))
-
+            fractions.append(cv2.countNonZero(mask) / mask.size)
         previous = gray
-        frame_number += 1
     cap.release()
 
-    # group neighbouring motion frames into segments
-    segments = []
-    for seconds, fraction in motion_frames:
-        if segments and seconds - segments[-1]["end"] <= MERGE_GAP_SECONDS:
-            segments[-1]["end"] = seconds
-            segments[-1]["peak"] = max(segments[-1]["peak"], fraction)
-        else:
-            segments.append({"start": seconds, "end": seconds, "peak": fraction})
-
     events = []
-    for seg in segments:
-        length = seg["end"] - seg["start"]
+    for seg in find_segments(fractions, fps):
+        length = seg["last"] - seg["start"]
         events.append({
             "timestamp": start_time + timedelta(seconds=seg["start"]),
             "source": name,
