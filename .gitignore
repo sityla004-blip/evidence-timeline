@@ -3,3 +3,4 @@ venv/
 *.JPG
 *.jpeg
 __pycache__/
+demo_case/
