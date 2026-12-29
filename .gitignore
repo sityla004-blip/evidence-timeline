@@ -6,3 +6,4 @@ __pycache__/
 demo_case/
 *.mp4
 evidence.db
+demo_data/

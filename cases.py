@@ -125,3 +125,16 @@ def get_timeline(case_id):
             "SELECT source, rule, details FROM flags WHERE case_id = ?", (case_id,)
         ).fetchall()
     return [dict(e) for e in events], [dict(f) for f in flags]
+
+
+def list_cases():
+    """One summary row per case: how many files, events and flags it has."""
+    with connect() as conn:
+        rows = conn.execute("""
+            SELECT c.id, c.name, c.description, c.created_at,
+                   (SELECT COUNT(*) FROM evidence e WHERE e.case_id = c.id) AS files,
+                   (SELECT COUNT(*) FROM events  v WHERE v.case_id = c.id) AS events,
+                   (SELECT COUNT(*) FROM flags   f WHERE f.case_id = c.id) AS flags
+            FROM cases c ORDER BY c.id
+        """).fetchall()
+    return [dict(r) for r in rows]
