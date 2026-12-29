@@ -138,3 +138,14 @@ def list_cases():
             FROM cases c ORDER BY c.id
         """).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_case(case_id):
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def delete_case(case_id):
+    with connect() as conn:
+        conn.execute("DELETE FROM cases WHERE id = ?", (case_id,))   # cascade removes the rest
