@@ -1,49 +1,78 @@
 # Evidence Timeline
 
-A forensic-style tool that reads metadata from photos, merges everything into one sorted timeline, and flags inconsistencies that suggest tampering, editing or faked locations.
+A forensic-style web app that takes photos and videos, merges everything they reveal into one sorted timeline, and flags evidence that looks edited, backdated or physically impossible.
 
-![Demo](docs/demo.png)
+![Web interface](docs/ui.png)
 
 ## What it does
 
-- Extracts EXIF metadata (device, capture time, software tag, GPS)
-- Combines file-system timestamps and EXIF data into one common event format
-- Sorts events chronologically across all files in a folder
-- Runs anomaly rules and prints flags
+- Groups evidence into **cases**, like an investigator's folder
+- Reads photo metadata (EXIF): device, capture time, editing-software tag, GPS location
+- Watches video and logs every burst of movement as an event (computer vision with OpenCV)
+- Merges all of it into one **chronological timeline** across files
+- Runs **rule-based checks** and shows warnings at the top of each case
+- Stores everything in a database, so results survive restarts
 
-## Anomaly rules
+## Warning rules
 
 | Rule | What it catches |
 |------|-----------------|
-| `modified_before_taken` | A file's last-modified time is earlier than its capture time, which is impossible without clock errors or tampering |
-| `edited_with_software` | The EXIF software tag names an editing program (Photoshop, Snapseed, Canva, etc.) |
-| `impossible_travel` | Two photos whose GPS positions imply a speed above 900 km/h (uses the haversine distance formula) |
+| `impossible_travel` | Two photos whose GPS positions imply a speed above 900 km/h (haversine distance) |
+| `edited_with_software` | The EXIF software tag names an editing program (Photoshop, Snapseed, Canva...) |
+| `modified_before_taken` | A file's last-modified time is earlier than its capture time |
 
-## Try it
+The checks are plain, deterministic rules, so the same evidence always produces the same warnings and every finding can be explained.
+
+## Motion detection
+
+Each video frame is converted to grayscale, blurred slightly, and compared with the previous frame. If enough of the picture changed, that frame counts as motion. An event starts when 1% of the frame changes and continues while at least 0.4% changes (hysteresis), which stops faint movement from being split into fragments. Blips under half a second are ignored. The thresholds were tuned on real phone footage.
+
+This is classical computer vision, not machine learning.
+
+## Run it
 
 ```
-pip install pillow
-python make_demo.py
-python timeline.py demo_case
+pip install -r requirements.txt
+python seed_demo.py
+python -m uvicorn api:app --port 8000
 ```
 
-`make_demo.py` generates three fake photos: two in Delhi 15 minutes apart, and one in Mumbai 15 minutes after that. The tool flags the Mumbai photo as impossible travel (about 1,149 km in 15 minutes).
+Then open http://127.0.0.1:8000
 
-To analyse your own photos: `python timeline.py path/to/folder`
+`seed_demo.py` builds five demo cases (impossible travel, edited photos, clean corridor footage, a normal road trip, a backdated file) and **resets the database**. Interactive API docs are at http://127.0.0.1:8000/docs.
 
-## Project structure
+## How it fits together
 
-- `events.py`: turns a file into events in a common format
-- `detect.py`: anomaly detection rules
-- `timeline.py`: command-line entry point
-- `make_demo.py`: generates sample evidence for testing
+```
+Photos / videos  ->  extractors (events.py, motion.py)  ->  events in one common format
+                 ->  detectors (detect.py)              ->  flags
+                 ->  SQLite database (cases.py)         ->  FastAPI (api.py)  ->  web page (static/index.html)
+```
+
+| File | Job |
+|------|-----|
+| `events.py` | Turns a photo into events: file times, capture time, software tag, GPS |
+| `motion.py` | Turns a video into motion events |
+| `detect.py` | The warning rules |
+| `cases.py` | Database tables and the functions that use them |
+| `api.py` | The web API: list, create and delete cases, upload evidence, fetch timelines |
+| `static/index.html` | The web interface |
+| `seed_demo.py` | Generates the demo cases |
+
+## Limitations
+
+- Video files carry no reliable recording time, so motion events are placed using the file's last-modified time.
+- Motion thresholds were tuned on limited footage. Distant or very slow movement can be missed.
+- Rules check metadata, which can be forged by someone careful. A clean result is not proof of authenticity.
+- No user accounts or authentication; this is a local demo.
+- Demo cases use synthetic data.
 
 ## Roadmap
 
-- Text log file support
-- SQLite case storage
-- Web interface with a visual timeline
+- Plain-language case summary
+- Image tampering analysis (Error Level Analysis)
+- Text log files as an evidence type
 
 ## Tech
 
-Python, Pillow
+Python, FastAPI, SQLite, OpenCV, Pillow, vanilla JavaScript
