@@ -81,6 +81,7 @@ async function loadCases(){
 
 async function openCase(id){
   current=id;
+  history.replaceState(null,'','#case-'+id);
   render(await api('/cases/'+id+'/timeline'));
   loadCases();
 }
@@ -134,6 +135,9 @@ $('#new').onclick=async()=>{
   await openCase(c.id);
 };
 
-loadCases().catch(()=>{$('#cases').textContent='Cannot reach the server.'});
+loadCases().then(()=>{
+  const m=location.hash.match(/^#case-(\d+)$/);
+  if(m)openCase(Number(m[1])).catch(()=>{current=null;history.replaceState(null,'',location.pathname)});
+}).catch(()=>{$('#cases').textContent='Cannot reach the server.'});
 </script>
 </body></html>
