@@ -3,6 +3,7 @@
 A forensic-style web app that takes photos and videos, merges everything they reveal into one sorted timeline, and flags evidence that looks edited, backdated or physically impossible.
 
 ![Web interface](docs/ui.png)
+[Watch the 60-second demo](https://drive.google.com/file/d/1qIl7R8PYnXUznKGko3B8r2-7Lo0oMbpm/view?usp=drive_link)
 
 ## What it does
 
